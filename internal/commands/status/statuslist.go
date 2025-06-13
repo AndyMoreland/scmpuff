@@ -84,7 +84,7 @@ func NewStatusList() *StatusList {
 // seeing if using arrays is much faster (doubt it will make a difference in our
 // case however.)
 func (sl StatusList) orderedGroups() []*FileGroup {
-	return []*FileGroup{sl.groups[0], sl.groups[1], sl.groups[2], sl.groups[3]}
+	return []*FileGroup{sl.groups[3], sl.groups[2], sl.groups[1], sl.groups[0]}
 	// uses number literals rather than const names so we can define the order
 	// via the const definition.
 }
@@ -130,10 +130,21 @@ func (sl StatusList) printStatus(includeParseData, includeStatusOutput bool) {
 		// keep track of number of items printed, and pass off information to each
 		// fileGroup, which knows how to print itself.
 		if sl.numItems() >= 1 {
-			startNum := 1
+			// Calculate starting numbers for each group
+			unstagedStart := 1
+			stagedStart := unstagedStart + len(sl.groups[Unstaged].items)
+			untrackedStart := stagedStart + len(sl.groups[Staged].items)
+			
+			// Map each group to its starting number
+			groupStartNums := map[StatusGroup]int{
+				Unstaged:   unstagedStart,
+				Staged:     stagedStart,
+				Untracked:  untrackedStart,
+				Unmerged:   1, // Unmerged items will start from 1 if they exist
+			}
+			
 			for _, fg := range sl.orderedGroups() {
-				fg.print(startNum, b)
-				startNum += len(fg.items)
+				fg.print(groupStartNums[fg.group], b)
 			}
 		}
 	}
@@ -144,13 +155,42 @@ func (sl StatusList) printStatus(includeParseData, includeStatusOutput bool) {
 // Machine readable string for environment variable parsing of file list in
 // the scmpuff_status() shell script.
 //
-// Needs to be returned in same order that file lists are outputted to screen,
-// otherwise env vars won't match UI.
+// Needs to be returned in same order that file numbers are assigned,
+// otherwise env vars won't match UI numbering.
 func (sl StatusList) dataForParsing() string {
 	items := make([]string, sl.numItems())
-	for i, si := range sl.orderedItems() {
-		items[i] = si.fileAbsPath
+	
+	// Build the items array in numbering order (unstaged, staged, untracked)
+	idx := 0
+	
+	// First: unstaged files (numbers 1 to len(unstaged))
+	// Unstaged = StatusGroup(2)
+	for _, si := range sl.groups[2].items {
+		items[idx] = si.fileAbsPath
+		idx++
 	}
+	
+	// Second: staged files (continue numbering)  
+	// Staged = StatusGroup(0)
+	for _, si := range sl.groups[0].items {
+		items[idx] = si.fileAbsPath
+		idx++
+	}
+	
+	// Third: untracked files (continue numbering)
+	// Untracked = StatusGroup(3) 
+	for _, si := range sl.groups[3].items {
+		items[idx] = si.fileAbsPath
+		idx++
+	}
+	
+	// Fourth: unmerged files (continue numbering)
+	// Unmerged = StatusGroup(1)
+	for _, si := range sl.groups[1].items {
+		items[idx] = si.fileAbsPath
+		idx++
+	}
+	
 	return strings.Join(items, "\t")
 }
 
