@@ -130,19 +130,21 @@ func (sl StatusList) printStatus(includeParseData, includeStatusOutput bool) {
 		// keep track of number of items printed, and pass off information to each
 		// fileGroup, which knows how to print itself.
 		if sl.numItems() >= 1 {
-			// Calculate starting numbers for each group
+			// Calculate starting numbers for each group, matching the numbering
+			// order used by dataForParsing (unstaged, staged, untracked, unmerged)
 			unstagedStart := 1
 			stagedStart := unstagedStart + len(sl.groups[Unstaged].items)
 			untrackedStart := stagedStart + len(sl.groups[Staged].items)
-			
+			unmergedStart := untrackedStart + len(sl.groups[Untracked].items)
+
 			// Map each group to its starting number
 			groupStartNums := map[StatusGroup]int{
-				Unstaged:   unstagedStart,
-				Staged:     stagedStart,
-				Untracked:  untrackedStart,
-				Unmerged:   1, // Unmerged items will start from 1 if they exist
+				Unstaged:  unstagedStart,
+				Staged:    stagedStart,
+				Untracked: untrackedStart,
+				Unmerged:  unmergedStart,
 			}
-			
+
 			for _, fg := range sl.orderedGroups() {
 				fg.print(groupStartNums[fg.group], b)
 			}
@@ -159,38 +161,38 @@ func (sl StatusList) printStatus(includeParseData, includeStatusOutput bool) {
 // otherwise env vars won't match UI numbering.
 func (sl StatusList) dataForParsing() string {
 	items := make([]string, sl.numItems())
-	
+
 	// Build the items array in numbering order (unstaged, staged, untracked)
 	idx := 0
-	
+
 	// First: unstaged files (numbers 1 to len(unstaged))
 	// Unstaged = StatusGroup(2)
 	for _, si := range sl.groups[2].items {
 		items[idx] = si.fileAbsPath
 		idx++
 	}
-	
-	// Second: staged files (continue numbering)  
+
+	// Second: staged files (continue numbering)
 	// Staged = StatusGroup(0)
 	for _, si := range sl.groups[0].items {
 		items[idx] = si.fileAbsPath
 		idx++
 	}
-	
+
 	// Third: untracked files (continue numbering)
-	// Untracked = StatusGroup(3) 
+	// Untracked = StatusGroup(3)
 	for _, si := range sl.groups[3].items {
 		items[idx] = si.fileAbsPath
 		idx++
 	}
-	
+
 	// Fourth: unmerged files (continue numbering)
 	// Unmerged = StatusGroup(1)
 	for _, si := range sl.groups[1].items {
 		items[idx] = si.fileAbsPath
 		idx++
 	}
-	
+
 	return strings.Join(items, "\t")
 }
 
@@ -272,9 +274,8 @@ func (fg FileGroup) print(startNum int, b *bufio.Writer) {
 //
 // Colorized version of something like this:
 //
-// 		➤ Changes not staged for commit
-// 		#
-//
+//	➤ Changes not staged for commit
+//	#
 func (fg FileGroup) header() string {
 	cArrw := fmt.Sprintf("\033[1;%s", groupColorMap[fg.group])
 	cHash := fmt.Sprintf("\033[0;%s", groupColorMap[fg.group])
@@ -293,13 +294,13 @@ func (fg FileGroup) footer() string {
 //
 // Colorized version of something like this:
 //
-//		#       modified: [1] commands/status/constants.go
+//	#       modified: [1] commands/status/constants.go
 //
 // Arguments
 // ---------
 // displayNumber - the display number for the item, which should correspond to
-//   the environment variable that will get set for it later ($eN).
 //
+//	the environment variable that will get set for it later ($eN).
 func (si StatusItem) display(displayNum int) string {
 
 	// Determine padding size
