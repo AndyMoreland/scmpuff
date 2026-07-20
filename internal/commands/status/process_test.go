@@ -139,7 +139,9 @@ func TestExtractFile(t *testing.T) {
 
 // $ git status --porcelain
 // A  HELLO.md
-//  M script/benchmark
+//
+//	M script/benchmark
+//
 // ?? .travis.yml
 // ?? commands/status/process_test.go
 var testCasesExtractChangeCodes = []struct {
@@ -189,6 +191,12 @@ var testCasesExtractChangeCodes = []struct {
 			{msg: "  modified", col: mod, group: Unstaged},
 		},
 	},
+	{
+		[]byte(" A .envrc"),
+		[]*change{
+			{msg: "  new file", col: neu, group: Unstaged},
+		},
+	},
 }
 
 func TestExtractChangeCodes(t *testing.T) {
@@ -205,10 +213,10 @@ func TestExtractChangeCodes(t *testing.T) {
 
 // Examples of stuff we will want to parse:
 //
-// 		## Initial commit on master
-// 		## master
-// 		## master...origin/master
-// 		## master...origin/master [ahead 1]
+//	## Initial commit on master
+//	## master
+//	## master...origin/master
+//	## master...origin/master [ahead 1]
 var testCasesExtractBranch = []struct {
 	chunk    []byte
 	expected *BranchInfo
